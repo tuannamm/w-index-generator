@@ -1,0 +1,23 @@
+{
+  "name": "w-index-generator",
+  "projectType": "application",
+  "sourceRoot": "apps/w-index-generator/src",
+  "targets": {
+    "build": {
+      "command": "npm run build --workspace=w-index-generator"
+    },
+    "lint": {
+      "command": "npm run lint --workspace=w-index-generator"
+    },
+    "typecheck": {
+      "command": "npx tsc --project apps/w-index-generator/tsconfig.json --noEmit"
+    },
+    "test": {
+      "command": "npm run test --workspace=w-index-generator"
+    },
+    "test:integration": {
+      "command": "npm run test:integration --workspace=w-index-generator",
+      "cache": false
+    }
+  }
+}
