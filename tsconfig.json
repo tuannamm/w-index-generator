@@ -22,6 +22,9 @@
   },
   "references": [
     {
+      "path": "../lib-infrastructure/libs/observability"
+    },
+    {
       "path": "../lib-infrastructure/libs/database"
     },
     {
