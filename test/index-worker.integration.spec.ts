@@ -9,6 +9,7 @@ import {
 import { MongoIndexStore } from '../src/infrastructure/persistence/mongo-index.store';
 import { IndexReconciler } from '../src/application/index-reconciler';
 import { IndexWorker } from '../src/infrastructure/reconciliation/index-worker';
+import { IndexMetrics } from '../src/metrics';
 import { resolveConfig } from '../src/bootstrap/config';
 import { AppModule } from '../src/app.module';
 import {
@@ -67,6 +68,33 @@ describe('index worker with real MongoDB replica set', () => {
     await infra?.cleanup();
   });
 
+  it('uses the status index for the metrics aggregation', async () => {
+    const collection = store.configsCollection;
+    await collection.createIndex({ status: 1 }, { name: 'index_configs_status' });
+    await collection.insertMany([
+      document({ status: 'ready' }),
+      document({ status: 'ready' }),
+      document({ status: 'pending' }),
+      document(),
+    ]);
+    const aggregate = jest.spyOn(collection, 'aggregate');
+    const metrics = new IndexMetrics(store);
+    const observe = jest.fn();
+    try {
+      await (metrics as unknown as { collect(result: { observe: typeof observe }): Promise<void> }).collect({ observe });
+      expect(observe).toHaveBeenCalledWith(2, { status: 'ready' });
+      expect(observe).toHaveBeenCalledWith(1, { status: 'pending' });
+      expect(observe).toHaveBeenCalledWith(1, { status: 'unknown' });
+      const [pipeline, options] = aggregate.mock.calls[0];
+      const explain = await collection.aggregate(pipeline, options).explain('executionStats');
+      const plan = JSON.stringify(explain);
+      expect(plan).toContain('index_configs_status');
+      expect(plan).toContain('IXSCAN');
+      expect(plan).not.toContain('COLLSCAN');
+    } finally {
+      metrics.onModuleDestroy();
+    }
+  });
   it('creates an inserted config without restart, preserves human fields, and detects edited-key conflicts', async () => {
     worker = new IndexWorker(store.configsCollection, reconciler, config);
     await worker.onApplicationBootstrap();

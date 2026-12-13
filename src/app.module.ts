@@ -9,6 +9,7 @@ import {
   type DatabaseConnection,
 } from '@lib-infrastructure/database';
 import { resolveConfig } from './bootstrap/config';
+import { IndexMetrics } from './metrics';
 import { IndexReconciler } from './application/index-reconciler';
 import { MongoIndexStore } from './infrastructure/persistence/mongo-index.store';
 import { IndexWorker } from './infrastructure/reconciliation/index-worker';
@@ -54,6 +55,11 @@ export class AppModule {
                 maxPoolSize: 1,
               }),
             ),
+        },
+        {
+          provide: IndexMetrics,
+          inject: [MongoIndexStore],
+          useFactory: (store: MongoIndexStore) => new IndexMetrics(store),
         },
         {
           provide: IndexReconciler,
